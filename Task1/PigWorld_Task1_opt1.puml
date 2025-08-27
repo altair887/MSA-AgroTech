@@ -1,0 +1,28 @@
+@startuml
+title "АгроПромХ - Свиноферма - Контекстная диаграмма"
+
+top to bottom direction
+
+!includeurl ../Lib/C4_Component.puml
+
+Person(staff, "Технолог", "Операции с оборудованием свинофермы")
+Person(admin, "Оператор", "Анализ данных")
+
+System(farm, "Свенофермерский комплекс", "Собирает данные, управляет устройствами")
+System(dataCenter, "Дата Центр", "Хранит и обрабатывает данные, интеграции с другими системами")
+System(mobileApp, "Мобильное приложение", "Пользовательское приложение")
+
+
+System_Ext(agroPromX, "АгроПромХ", "Существующая система")
+System_Ext(3dparty, "Внешние системы", "Интеграция")
+System_Ext(notification_gate, "Шлюз уведомлений", "Точка уведомления")
+
+Rel_Up(farm, staff, "Уведомляет")
+Rel(admin, mobileApp,  "Использует")
+Rel(farm,dataCenter,"Передает данные")
+Rel_Right(farm,notification_gate,"Отправляет уведомления")
+Rel(dataCenter,agroPromX,"Передает данные")
+Rel(mobileApp,dataCenter,"Получает данные")
+Rel(dataCenter,3dparty,"Выгрузка метрик")
+
+@enduml
