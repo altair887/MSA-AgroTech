@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: mssql-server
+    hostname: mssql-server
+    ports:
+      - "1433:1433"
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=${MSSQL_SA_PASSWORD}
+      - MSSQL_PID=Developer
+      - MSSQL_AGENT_ENABLED=true
+      - MSSQL_MEMORY_LIMIT_MB=2048
+    volumes:
+      # Data directory for databases
+      - ./data/mssql/data:/var/opt/mssql/data
+      # Log directory for SQL Server logs
+      - ./data/mssql/log:/var/opt/mssql/log
+      # Backup directory for database backups
+      - ./data/mssql/backup:/var/opt/mssql/backup
+      # Configuration directory for custom configurations
+      - ./data/mssql/config:/var/opt/mssql/config
+      # Custom scripts directory for initialization
+      - ./scripts:/docker-entrypoint-initdb.d
+    networks:
+      - mssql-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P ${MSSQL_SA_PASSWORD} -Q 'SELECT 1' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # Optional: SQL Server Management Studio alternative (Azure Data Studio)
+  azure-data-studio:
+    image: mcr.microsoft.com/azure-data-studio:latest
+    container_name: azure-data-studio
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data/azure-data-studio:/home/azuredatastudio
+    networks:
+      - mssql-network
+    depends_on:
+      - mssql
+    restart: unless-stopped
+    profiles:
+      - tools
+
+networks:
+  mssql-network:
+    driver: bridge
+
+volumes:
+  mssql-data:
+    driver: local
+  mssql-logs:
+    driver: local
+  mssql-backups:
+    driver: local
