@@ -79,7 +79,7 @@ title "АгроПромХ - Свинофермы - Контекстная диа
 
 top to bottom direction
 
-!includeurl ../Lib/C4_Component.puml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
 
 Person(staff, "Технолог", "Операции с оборудованием свинофермы")
 Person(admin, "Оператор", "Анализ данных")
