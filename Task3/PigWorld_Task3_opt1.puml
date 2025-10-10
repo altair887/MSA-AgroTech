@@ -1,0 +1,104 @@
+@startuml
+title "АгроПромХ - Свиноферма - Диаграмма компонентов С3"
+
+top to bottom direction
+
+!includeurl ../Lib/C4_Component.puml
+
+Container_Boundary(свиноферма_датчики, "Свеновермерские комплексы") {
+    Container(система_видеонаблюдения, "Система_Видеонаблюдения,", "Python", "Видеонаблюдение, сбор метрик")
+    Container(управление_кормушками, "Управление кормушками", "C++", "Кормушки поилки")
+    Container(датчики_оборудования, "Датчики Оборудования", "Python", "Остатки еды, кормушки, вода")
+}
+
+Container_Boundary(свиноферма_сервер, "Edge Сервер Свинофермы комплексы") {
+     Container(farm_iot_gate, "IoT шлюз", "Node-RED", "Сбор данных с Датчиков")
+     Container(video_metrics_processing, "Обработка видеометрик", "Java", "Сбор метрик из видеоряда, поведение, задавливание, кол-во")
+     Container(farm_metrics_processing, "Сбор метрик", "Java", "Агрегация, отправка в брокер")
+     Container(farm_db, "База временных рядов", "TimescaleDB", "Данные датчиков")
+     Container(kafka, "Kafka", "kafka")
+}
+
+Container_Boundary(дата_центр, "Дата центр", "asd") {
+     Container(api, "API", "C#", "API для доступа к данным")
+     Container(data_center_metrics_processing, "Управление метриками", "Java", "Агрегация, процессинг")
+
+}
+
+Container_Boundary(данные, "Хранилища данных АгроПромХ") {
+     ContainerDb(dwh, "Data Warehouse", "ClickHouse", "Структурированные данные")
+}
+
+
+System_Ext(notification_gateway, "Шлюз  уведомлений", "Java", "Уведомления")
+System_Ext(metrics_export_api, "Third-Party API", "External API for fitness data integration")
+
+Container(video_metrics_processing, "Процессинг видео метрик", "Java, Spring") {
+  Component(VideoStreamController, "VideoStreamController", "Получаеть входящий видеопоток с камер")
+  Component(CountingComponent, "CountingComponent", "Подсчет поголовья")
+  Component(BehaviourComponent, "BehaviourComponent", "Беспокойное поведение")
+  Component(DeathComponent, "DeathComponent", "Задавливание")
+  Component(VideoMetricForwardingService, "VideoMetricForwardingService", "Перенаправление метрик")
+}
+
+Container(farm_metrics_processing, "Процессинг метрик", "Java, Spring") {
+  Component(NotificationService, "NotificationService", "Служба уведомлений")
+  Component(MetricsProcessingController, "MetricsProcessingController", "Обработка входящих метрик")
+  Component(MetricsProcessingService, "MetricsProcessingService", "Обработка метрик")
+  Component(FoodController, "FoodController", "Управоение кормушками")
+  Component(RepositoryLayer, "Repository Layer", "Data access logic")
+  Component(KafkaIntegration, "KafkaIntegration", "Пересылка метрик в брокер")
+}
+
+Container(data_center_metrics_processing, "Процессинг метрик", "Java, Spring") {
+  Component(DataCenterMetricsProcessingController, "DataCenterMetricsProcessingController", "Обработка входящих метрик")
+  Component(DataCenterMetricsProcessingService, "DataCenterMetricsProcessingService", "Обработка метрик")
+  Component(DataCenter3dPartyExportService, "3dPartyExportService", "Экспорт метрик в прочие системы")
+  Component(DataCenterRepositoryLayer, "Repository Layer", "Data access logic")
+}
+
+Container(api, "Процессинг метрик", "Java, Spring") {
+    Component(UserApiController, UserApiController", "Обработка запросов от приложений")
+    Component(ApiRepositoryLayer, "Repository Layer", "Data access logic")
+}
+
+'Свинофермерские комплексы
+Rel_Down(система_видеонаблюдения, VideoStreamController, "Передает")
+Rel_Right(датчики_оборудования, farm_iot_gate, "Передает")
+
+' video_metrics_processing
+
+Rel(VideoStreamController,CountingComponent,"Передача видео для анализа")
+Rel(VideoStreamController,BehaviourComponent,"Передача видео для анализа")
+Rel(VideoStreamController,DeathComponent,"Передача видео для анализа")
+Rel(CountingComponent,VideoMetricForwardingService,"Генерация метрики")
+Rel(BehaviourComponent,VideoMetricForwardingService,"Генерация метрики")
+Rel(DeathComponent,VideoMetricForwardingService,"Генерация метрики")
+Rel(VideoMetricForwardingService,MetricsProcessingController, "Пересылает")
+
+' farm_metrics_processing
+Rel(MetricsProcessingService, FoodController, "Управляет")
+Rel(MetricsProcessingController, RepositoryLayer, "Сохраняет")
+Rel(MetricsProcessingController, NotificationService, "Создает уведомление")
+Rel_Down(MetricsProcessingService, KafkaIntegration, "Пересылает")
+Rel(MetricsProcessingService, RepositoryLayer, "Читает")
+Rel(RepositoryLayer, farm_db, "Читает/Записывает")
+Rel_Down(KafkaIntegration, kafka, "Пересылает")
+Rel(NotificationService, notification_gateway, "Уведомляет")
+Rel(farm_iot_gate, MetricsProcessingController, "Пересылает")
+Rel_Up(FoodController, farm_iot_gate, "Команды")
+Rel_Up(farm_iot_gate, управление_кормушками, "Управляет")
+
+'Дата центр
+Rel(kafka, DataCenterMetricsProcessingController, "Получает данные")
+Rel_Down(DataCenterRepositoryLayer, dwh, "Сохраняет данные")
+Rel(DataCenter3dPartyExportService, metrics_export_api, "Экспортирует")
+Rel(DataCenterMetricsProcessingController, DataCenterRepositoryLayer, "Сохраняет")
+Rel_Down(DataCenter3dPartyExportService, DataCenterRepositoryLayer, "Читает")
+Rel_Up(DataCenterRepositoryLayer, DataCenterMetricsProcessingService, "Читает")
+Rel_Down(DataCenterMetricsProcessingService, DataCenterRepositoryLayer, "Агрегирует")
+
+Rel(UserApiController, ApiRepositoryLayer, "Получает данные")
+Rel(ApiRepositoryLayer, dwh, "Получает данные")
+
+@enduml

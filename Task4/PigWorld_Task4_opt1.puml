@@ -1,0 +1,161 @@
+@startuml
+title "АгроПромХ - Свиноферма - Диаграмма классов С4 - Сбор метрик"
+
+top to bottom direction
+
+!includeurl ../Lib/C4_Component.puml
+
+package "MetricsProcessorController" {
+    circle IMetricProcessingHandler
+
+    class PigCountMetricProcessingHandler {
+        +void processMetric();
+    }
+    class PigDeathMetricProcessingHandler {
+        +void processMetric();
+    }
+    class PigBehaviourMetricProcessingHandler {
+        +void processMetric();
+    }
+    class FoodProcessingMetricHandler {
+        +void processMetric();
+    }
+    class WaterEquipmentMetricProcessingHandler {
+        +void processMetric();
+    }
+
+    class IncomingMetricDto {
+      +Integer metricTypeId
+      +Integer SensorId
+      +String value
+      +DateTime timestamp
+      +Integer FarmId
+    }
+
+}
+
+package "MetricsProcessingService" {
+    class MetricsSubmissionService {
+    }
+
+    class FoodControlService {
+    }
+
+}
+
+package "FoodController" {
+    class IFoodManagementService {
+    }
+
+    class FoodControlAction {
+        +Integer FoodDeviceId
+        +String managingCommand
+    }
+}
+
+package "NotificationService" {
+    class INotificationService {
+        +void Notify();
+    }
+
+     class NotificationType {
+         +Integer notificationTypeId
+         +String name
+         +String messageTemplate
+     }
+
+
+     class NotificationSettings  {
+          +Integer Id
+          +Integer NotificationTypeId
+          +String userToNotify
+          +String email
+          +String phoneNumber
+    }
+
+    NotificationType "1" -- "0..*" NotificationSettings: ссылается
+}
+
+package "Data Center - Api" {
+
+    class User {
+        +Integer Id
+        +String name
+        +String email
+        +String phoneNumber
+    }
+
+    class Role {
+        +Integer Id
+        +String roleName
+    }
+
+    class UserRole {
+        +Integer UserId
+        +Integer RoleId
+    }
+
+    User "1" -- "0..*" UserRole: ссылается
+    Role "1" -- "0..*" UserRole : ссылается
+}
+
+
+package "KafkaIntegration" {
+
+    class IMessageBus {
+        void PublishMessage();
+    }
+}
+
+package "RepositoryLayer" {
+    class DataRepository {
+        void SaveMetric();
+        MetricDto[] GetMetrics();
+    }
+
+      class MetricEntity {
+          +Integer metricTypeId
+          +String value
+          +DateTime timestamp
+          +Integer FarmId
+        }
+
+        class MetricType {
+          +Integer metricTypeId
+          +String name
+        }
+
+         class Farm {
+          +Integer farmId
+          +String name
+          +String location
+        }
+
+
+MetricType "1" -- "0..*" MetricEntity: ссылается
+Farm "1" -- "0..*" MetricEntity : ссылается
+}
+
+'MetricsProcessorController
+IMetricProcessingHandler <|.. PigCountMetricProcessingHandler: реализует
+IMetricProcessingHandler <|.. PigDeathMetricProcessingHandler: реализует
+IMetricProcessingHandler <|.. PigBehaviourMetricProcessingHandler: реализует
+IMetricProcessingHandler <|.. FoodProcessingMetricHandler: реализует
+IMetricProcessingHandler <|.. WaterEquipmentMetricProcessingHandler: реализует
+
+PigCountMetricProcessingHandler --> DataRepository: сохраняет
+PigDeathMetricProcessingHandler --> DataRepository: сохраняет
+PigDeathMetricProcessingHandler --> INotificationService: создает уведомление
+PigBehaviourMetricProcessingHandler --> DataRepository: сохраняет
+FoodProcessingMetricHandler --> DataRepository: сохраняет
+WaterEquipmentMetricProcessingHandler --> DataRepository: сохраняет
+
+'MetricsProcessingService
+MetricsSubmissionService "читает из репозитория" --> DataRepository
+MetricsSubmissionService --> IMessageBus: отправляет
+FoodControlService --> DataRepository: "читает из репозитория"
+FoodControlService --> IFoodManagementService: управляет кормушками
+
+
+
+@enduml
